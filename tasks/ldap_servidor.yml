@@ -1,0 +1,87 @@
+---
+- name: Respuestas de debconf para slapd (dominio, organizacion y contrasena)
+  ansible.builtin.debconf:
+    name: slapd
+    question: "{{ item.q }}"
+    value: "{{ item.v }}"
+    vtype: "{{ item.t }}"
+  loop:
+    - { q: slapd/no_configuration, v: "false", t: boolean }
+    - { q: slapd/domain, v: "{{ ldap_dominio }}", t: string }
+    - { q: shared/organization, v: "{{ ldap_organizacion }}", t: string }
+    - { q: slapd/password1, v: "{{ ldap_admin_password }}", t: password }
+    - { q: slapd/password2, v: "{{ ldap_admin_password }}", t: password }
+    - { q: slapd/move_old_database, v: "true", t: boolean }
+    - { q: slapd/purge_database, v: "false", t: boolean }
+  no_log: true
+
+- name: Instalar slapd y ldap-utils
+  ansible.builtin.apt:
+    name: [slapd, ldap-utils]
+    state: present
+    lock_timeout: 900
+
+- name: Comprobar que la base de datos es la del dominio
+  ansible.builtin.command: ldapsearch -Y EXTERNAL -H ldapi:/// -LLL -Q -s base -b "{{ ldap_base }}" dn
+  register: base_ldap
+  changed_when: false
+  failed_when: false
+
+- name: Reconfigurar slapd si la base no es la esperada
+  ansible.builtin.command: dpkg-reconfigure -f noninteractive slapd
+  when: base_ldap.rc != 0
+  changed_when: true
+
+- name: Permiso de gestion para root local (ldapi + SASL EXTERNAL) sobre el arbol
+  ansible.builtin.shell: |
+    set -o pipefail
+    if ldapsearch -Y EXTERNAL -H ldapi:/// -LLL -Q -o ldif-wrap=no -b cn=config "(olcSuffix={{ ldap_base }})" olcAccess \
+         | grep -q "peercred,cn=external,cn=auth manage"; then exit 0; fi
+    ldapmodify -Y EXTERNAL -H ldapi:/// -Q <<EOF
+    dn: olcDatabase={1}mdb,cn=config
+    changetype: modify
+    add: olcAccess
+    olcAccess: {0}to * by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage by * break
+    EOF
+    echo CAMBIADO
+  args:
+    executable: /bin/bash
+  register: acl
+  changed_when: "'CAMBIADO' in acl.stdout"
+
+- name: Generar el LDIF con unidades, grupos y usuarios
+  ansible.builtin.template:
+    src: arbol.ldif.j2
+    dest: /root/arbol_cluster.ldif
+    mode: "0600"
+
+- name: Cargar en el LDAP las entradas que falten (las que ya existen no se tocan)
+  ansible.builtin.shell: |
+    set -o pipefail
+    HASH=$(slappasswd -s "$CLAVE")
+    DIA=$(( $(date +%s) / 86400 ))
+    awk -v RS= '{ gsub(/\n/, "\001"); print }' /root/arbol_cluster.ldif | while IFS= read -r ent; do
+      ent=$(printf '%s' "$ent" | tr '\001' '\n' | grep -v '^#')
+      dn=$(printf '%s\n' "$ent" | sed -n 's/^dn: //p')
+      [ -z "$dn" ] && continue
+      ldapsearch -Y EXTERNAL -H ldapi:/// -LLL -Q -s base -b "$dn" dn >/dev/null 2>&1 && continue
+      printf '%s\n' "$ent" | sed "s|@HASH@|$HASH|; s|@DIA@|$DIA|" | ldapadd -Y EXTERNAL -H ldapi:/// -Q >/dev/null
+      echo "AÑADIDA: $dn"
+    done
+  args:
+    executable: /bin/bash
+  environment:
+    CLAVE: "{{ ldap_usuarios_password }}"
+  register: carga
+  changed_when: "'AÑADIDA' in carga.stdout"
+
+- name: Directorios personales de los usuarios en el servidor (copia de /etc/skel)
+  ansible.builtin.shell: |
+    cp -a /etc/skel /home/{{ item.nombre }}
+    chown -R {{ item.uid }}:{{ (ldap_grupos | selectattr('nombre', 'equalto', item.grupo) | first).gid }} /home/{{ item.nombre }}
+    chmod 750 /home/{{ item.nombre }}
+  args:
+    creates: "/home/{{ item.nombre }}"
+  loop: "{{ ldap_usuarios }}"
+  loop_control:
+    label: "{{ item.nombre }}"

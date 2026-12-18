@@ -1,0 +1,43 @@
+---
+- name: Instalar autofs y el cliente NFS
+  ansible.builtin.apt:
+    name: [autofs, nfs-common]
+    state: present
+    lock_timeout: 900
+
+- name: Mapas de autofs en auto.master.d
+  ansible.builtin.copy:
+    dest: /etc/auto.master.d/cluster.autofs
+    mode: "0644"
+    content: |
+      # {{ cluster_cabecera }}
+      /home   /etc/auto.home
+      /export /etc/auto.share --timeout={{ autofs_timeout }}
+  notify: Reiniciar autofs
+
+- name: Mapa de los home (cada usuario monta su directorio del servidor)
+  ansible.builtin.copy:
+    dest: /etc/auto.home
+    mode: "0644"
+    content: |
+      # {{ cluster_cabecera }}
+      *     {{ cluster_servidor }}:/home/&
+  notify: Reiniciar autofs
+
+- name: Mapa de las aplicaciones compartidas (/export/apps)
+  ansible.builtin.copy:
+    dest: /etc/auto.share
+    mode: "0644"
+    content: |
+      # {{ cluster_cabecera }}
+      apps  {{ cluster_servidor }}:/export/&
+  notify: Reiniciar autofs
+
+- name: autofs arrancado y habilitado
+  ansible.builtin.service:
+    name: autofs
+    state: started
+    enabled: true
+
+- name: Aplicar ya los mapas
+  ansible.builtin.meta: flush_handlers

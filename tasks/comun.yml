@@ -1,0 +1,24 @@
+---
+- name: Zona horaria
+  ansible.builtin.command: timedatectl set-timezone {{ cluster_zona_horaria }}
+  register: zona
+  changed_when: false
+
+- name: Todas las maquinas del cluster en /etc/hosts (IP de la red interna)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '\s{{ item }}$'
+    line: "{{ hostvars[item].ansible_all_ipv4_addresses | select('match', '^172\\.16\\.') | first }} {{ item }}"
+  loop: "{{ groups[cluster_grupo_servidor] + groups[cluster_grupo_nodos] }}"
+
+- name: Lista de paquetes al dia
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 900
+
+- name: Utilidades que usa el rol (debconf-utils para el modulo debconf)
+  ansible.builtin.apt:
+    name: [debconf-utils, python3-apt]
+    state: present
+    lock_timeout: 900

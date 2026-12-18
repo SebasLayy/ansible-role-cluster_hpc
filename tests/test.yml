@@ -1,0 +1,6 @@
+---
+- name: Desplegar el cluster (LDAP, NFS + autofs, Slurm y Environment Modules)
+  hosts: cluster
+  become: true
+  roles:
+    - role: sebaslayy.cluster_hpc

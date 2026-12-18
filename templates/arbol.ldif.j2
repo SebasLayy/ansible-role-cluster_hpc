@@ -1,0 +1,37 @@
+# {{ ansible_managed }}
+dn: ou={{ ldap_ou_usuarios }},{{ ldap_base }}
+objectClass: organizationalUnit
+ou: {{ ldap_ou_usuarios }}
+
+dn: ou={{ ldap_ou_grupos }},{{ ldap_base }}
+objectClass: organizationalUnit
+ou: {{ ldap_ou_grupos }}
+
+{% for g in ldap_grupos %}
+dn: cn={{ g.nombre }},ou={{ ldap_ou_grupos }},{{ ldap_base }}
+objectClass: top
+objectClass: posixGroup
+cn: {{ g.nombre }}
+gidNumber: {{ g.gid }}
+{% for u in ldap_usuarios if u.grupo == g.nombre %}
+memberUid: {{ u.nombre }}
+{% endfor %}
+
+{% endfor %}
+{% for u in ldap_usuarios %}
+dn: uid={{ u.nombre }},ou={{ ldap_ou_usuarios }},{{ ldap_base }}
+objectClass: top
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+uid: {{ u.nombre }}
+cn: {{ u.nombre }}
+sn: {{ u.nombre }}
+uidNumber: {{ u.uid }}
+gidNumber: {{ (ldap_grupos | selectattr('nombre', 'equalto', u.grupo) | first).gid }}
+homeDirectory: /home/{{ u.nombre }}
+loginShell: /bin/bash
+userPassword: @HASH@
+shadowLastChange: @DIA@
+
+{% endfor %}

@@ -1,0 +1,30 @@
+---
+- name: Instalar el servidor NFS
+  ansible.builtin.apt:
+    name: nfs-kernel-server
+    state: present
+    lock_timeout: 900
+
+- name: Directorios que se exportan
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ nfs_exports }}"
+
+- name: /etc/exports (home de los usuarios y aplicaciones)
+  ansible.builtin.lineinfile:
+    path: /etc/exports
+    regexp: '^{{ item }}\s'
+    line: "{{ item }}    {{ cluster_red }}(rw,sync,no_root_squash,no_subtree_check)"
+  loop: "{{ nfs_exports }}"
+  notify: Recargar exports
+
+- name: Servidor NFS arrancado y habilitado
+  ansible.builtin.service:
+    name: nfs-kernel-server
+    state: started
+    enabled: true
+
+- name: Aplicar ya los exports
+  ansible.builtin.meta: flush_handlers

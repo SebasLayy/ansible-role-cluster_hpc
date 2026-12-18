@@ -1,0 +1,48 @@
+---
+# ---------------------------------------------------------------- inventario
+# Grupos del inventario: el servidor (LDAP, NFS, slurmctld) y los nodos de calculo
+cluster_grupo_servidor: servidor
+cluster_grupo_nodos: nodos
+cluster_servidor: "{{ groups[cluster_grupo_servidor][0] }}"
+cluster_red: 172.16.0.0/16
+cluster_zona_horaria: Europe/Madrid
+cluster_cabecera: "Gestionado por Ansible (rol sebaslayy.cluster_hpc): no editar a mano"
+
+# ---------------------------------------------------------------- LDAP
+ldap_dominio: ldap.sebasoutes.local
+ldap_base: "dc={{ ldap_dominio.split('.') | join(',dc=') }}"
+ldap_organizacion: sebasoutes
+ldap_admin_password: admin            # cambiala en el playbook o con ansible-vault
+ldap_usuarios_password: Asir2026      # contrasena inicial de los usuarios de prueba
+ldap_ou_usuarios: usuarios
+ldap_ou_grupos: grupos
+ldap_grupos:
+  - { nombre: A, gid: 10001 }
+  - { nombre: B, gid: 10002 }
+  - { nombre: C, gid: 10003 }
+ldap_usuarios:
+  - { nombre: sebasoutes_01, uid: 10010, grupo: A }
+  - { nombre: sebasoutes_02, uid: 10011, grupo: A }
+  - { nombre: sebasoutes_03, uid: 10012, grupo: B }
+  - { nombre: sebasoutes_04, uid: 10013, grupo: B }
+  - { nombre: sebasoutes_05, uid: 10014, grupo: C }
+  - { nombre: sebasoutes_06, uid: 10015, grupo: C }
+
+# ---------------------------------------------------------------- NFS y autofs
+nfs_exports:
+  - /home
+  - /export
+autofs_timeout: 1200
+
+# ---------------------------------------------------------------- Slurm
+slurm_cluster: cluster_sebasoutes
+slurm_nodos: compute-0-[1-3]
+slurm_cpus: 1
+slurm_memoria_mb: 900
+slurm_particiones:
+  - { nombre: outes, nodos: compute-0-1, defecto: false }
+  - { nombre: louis, nodos: "compute-0-[2-3]", defecto: true }
+
+# ---------------------------------------------------------------- Environment Modules
+modules_apps_dir: /export/apps
+modules_modulefiles_dir: /usr/share/modules/modulefiles

@@ -1,0 +1,7 @@
+#%Module
+## {{ ansible_managed }}
+proc ModulesHelp { } {
+    puts stderr "\tAplicacion de prueba del cluster"
+}
+module-whatis "Entorno para test"
+prepend-path PATH {{ modules_apps_dir }}/test/bin

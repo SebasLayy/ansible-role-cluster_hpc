@@ -1,0 +1,41 @@
+---
+- name: Instalar Environment Modules
+  ansible.builtin.apt:
+    name: environment-modules
+    state: present
+    lock_timeout: 900
+
+- name: Directorio de la aplicacion de prueba en /export/apps
+  ansible.builtin.file:
+    path: "{{ modules_apps_dir }}/test/bin"
+    state: directory
+    mode: "0755"
+  when: inventory_hostname == cluster_servidor
+
+- name: Aplicacion de prueba en /export/apps (servidor, compartida por NFS)
+  ansible.builtin.copy:
+    src: test.x
+    dest: "{{ modules_apps_dir }}/test/bin/test.x"
+    mode: "0755"
+  when: inventory_hostname == cluster_servidor
+
+- name: Directorio de modulefiles
+  ansible.builtin.file:
+    path: "{{ modules_modulefiles_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Modulefile test (anade /export/apps/test/bin al PATH)
+  ansible.builtin.template:
+    src: modulefile_test.j2
+    dest: "{{ modules_modulefiles_dir }}/test"
+    mode: "0644"
+
+- name: Trabajo de ejemplo de Slurm + Modules en el home del primer usuario
+  ansible.builtin.template:
+    src: script.sh.j2
+    dest: "/home/{{ ldap_usuarios[0].nombre }}/script.sh"
+    owner: "{{ ldap_usuarios[0].uid }}"
+    group: "{{ (ldap_grupos | selectattr('nombre', 'equalto', ldap_usuarios[0].grupo) | first).gid }}"
+    mode: "0755"
+  when: inventory_hostname == cluster_servidor

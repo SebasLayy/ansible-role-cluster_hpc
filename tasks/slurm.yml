@@ -1,0 +1,107 @@
+---
+# ---------------------------------------------------------------- munge
+- name: Instalar munge
+  ansible.builtin.apt:
+    name: munge
+    state: present
+    lock_timeout: 900
+
+- name: Leer la clave de munge del servidor
+  ansible.builtin.slurp:
+    src: /etc/munge/munge.key
+  register: munge_key
+  delegate_to: "{{ cluster_servidor }}"
+  run_once: true
+
+- name: Misma clave de munge en todos los nodos
+  ansible.builtin.copy:
+    content: "{{ munge_key.content | b64decode }}"
+    dest: /etc/munge/munge.key
+    owner: munge
+    group: munge
+    mode: "0400"
+  when: inventory_hostname != cluster_servidor
+  notify: Reiniciar munge
+
+- name: munge arrancado y habilitado
+  ansible.builtin.service:
+    name: munge
+    state: started
+    enabled: true
+
+- name: Aplicar ya la clave de munge
+  ansible.builtin.meta: flush_handlers
+
+# ---------------------------------------------------------------- slurm
+- name: Instalar slurmctld y los clientes de Slurm en el servidor
+  ansible.builtin.apt:
+    name: [slurmctld, slurm-client]
+    state: present
+    lock_timeout: 900
+  when: inventory_hostname == cluster_servidor
+
+- name: Instalar slurmd en los nodos de calculo
+  ansible.builtin.apt:
+    name: [slurmd, slurm-client]
+    state: present
+    lock_timeout: 900
+  when: inventory_hostname in groups[cluster_grupo_nodos]
+
+- name: Directorios de Slurm
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: slurm
+    group: slurm
+    mode: "0755"
+  loop: [/etc/slurm, /var/spool/slurmctld, /var/spool/slurmd, /var/log/slurm]
+
+- name: slurm.conf (igual en todo el cluster)
+  ansible.builtin.template:
+    src: slurm.conf.j2
+    dest: /etc/slurm/slurm.conf
+    mode: "0644"
+  notify: [Reiniciar slurmctld, Reiniciar slurmd]
+
+- name: squeue muestra el usuario completo (SQUEUE_FORMAT)
+  ansible.builtin.copy:
+    dest: /etc/profile.d/squeue_formato.sh
+    mode: "0644"
+    content: |
+      # {{ cluster_cabecera }}
+      export SQUEUE_FORMAT="%.7i %9P %14j %16u %.2t %.10M %.5D %R"
+
+- name: slurmctld arrancado y habilitado
+  ansible.builtin.service:
+    name: slurmctld
+    state: started
+    enabled: true
+  when: inventory_hostname == cluster_servidor
+
+- name: slurmd arrancado y habilitado
+  ansible.builtin.service:
+    name: slurmd
+    state: started
+    enabled: true
+  when: inventory_hostname in groups[cluster_grupo_nodos]
+
+- name: Aplicar ya la configuracion de Slurm
+  ansible.builtin.meta: flush_handlers
+
+- name: Esperar a que los nodos esten idle en sinfo
+  ansible.builtin.command: sinfo -h -N -o "%N %t"
+  register: sinfo
+  until: sinfo.stdout_lines | select('search', 'idle') | list | length == (sinfo.stdout_lines | length)
+  retries: 20
+  delay: 3
+  changed_when: false
+  failed_when: false
+  when: inventory_hostname == cluster_servidor
+
+- name: Volver a poner en servicio los nodos que no esten idle
+  ansible.builtin.command: scontrol update nodename={{ slurm_nodos }} state=resume
+  when:
+    - inventory_hostname == cluster_servidor
+    - sinfo.stdout_lines | reject('search', 'idle') | list | length > 0
+  changed_when: true
+  failed_when: false

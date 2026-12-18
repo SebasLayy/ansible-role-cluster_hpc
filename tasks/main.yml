@@ -1,0 +1,34 @@
+---
+# Orden: comun -> LDAP -> NFS/autofs -> Slurm -> Modules.
+# Cada parte se puede lanzar sola con --tags (ldap, nfs, slurm, modules).
+
+- name: Preparacion comun de todas las maquinas
+  ansible.builtin.import_tasks: comun.yml
+  tags: [comun]
+
+- name: Servidor LDAP
+  ansible.builtin.import_tasks: ldap_servidor.yml
+  when: inventory_hostname == cluster_servidor
+  tags: [ldap]
+
+- name: Clientes LDAP (todas, el servidor tambien)
+  ansible.builtin.import_tasks: ldap_cliente.yml
+  tags: [ldap]
+
+- name: Servidor NFS
+  ansible.builtin.import_tasks: nfs_servidor.yml
+  when: inventory_hostname == cluster_servidor
+  tags: [nfs]
+
+- name: Clientes autofs
+  ansible.builtin.import_tasks: autofs.yml
+  when: inventory_hostname in groups[cluster_grupo_nodos]
+  tags: [nfs]
+
+- name: Slurm (munge, slurmctld y slurmd)
+  ansible.builtin.import_tasks: slurm.yml
+  tags: [slurm]
+
+- name: Environment Modules
+  ansible.builtin.import_tasks: modules.yml
+  tags: [modules]

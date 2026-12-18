@@ -1,0 +1,71 @@
+---
+- name: Respuestas de debconf para nslcd y libnss-ldapd
+  ansible.builtin.debconf:
+    name: "{{ item.p }}"
+    question: "{{ item.q }}"
+    value: "{{ item.v }}"
+    vtype: "{{ item.t }}"
+  loop:
+    - { p: nslcd, q: nslcd/ldap-uris, v: "ldap://{{ cluster_servidor }}/", t: string }
+    - { p: nslcd, q: nslcd/ldap-base, v: "{{ ldap_base }}", t: string }
+    - { p: nslcd, q: nslcd/ldap-auth-type, v: none, t: select }
+    - { p: libnss-ldapd, q: libnss-ldapd/nsswitch, v: "passwd, group, shadow", t: multiselect }
+    - { p: libnss-ldapd, q: libnss-ldapd/clean_nsswitch, v: "false", t: boolean }
+    - { p: libpam-ldapd, q: libpam-ldapd/enable_shadow, v: "true", t: boolean }
+
+- name: Instalar el cliente LDAP (nslcd, NSS y PAM)
+  ansible.builtin.apt:
+    name: [libnss-ldapd, libpam-ldapd, nslcd, ldap-utils]
+    state: present
+    lock_timeout: 900
+
+- name: /etc/ldap/ldap.conf
+  ansible.builtin.copy:
+    dest: /etc/ldap/ldap.conf
+    mode: "0644"
+    content: |
+      # {{ cluster_cabecera }}
+      BASE    {{ ldap_base }}
+      URI     ldap://{{ cluster_servidor }}/
+      TLS_CACERT /etc/ssl/certs/ca-certificates.crt
+
+- name: Servidor y base en nslcd.conf
+  ansible.builtin.lineinfile:
+    path: /etc/nslcd.conf
+    regexp: "^{{ item.k }} "
+    line: "{{ item.k }} {{ item.v }}"
+  loop:
+    - { k: uri, v: "ldap://{{ cluster_servidor }}/" }
+    - { k: base, v: "{{ ldap_base }}" }
+  notify: Reiniciar nslcd
+
+- name: passwd, group y shadow tambien desde LDAP (nsswitch.conf)
+  ansible.builtin.replace:
+    path: /etc/nsswitch.conf
+    regexp: '^({{ item }}:\s+(?!.*\bldap\b).*)$'
+    replace: '\1 ldap'
+  loop: [passwd, group, shadow]
+
+- name: PAM - pam_ldap antes que pam_unix en common-account (si no, sshd rechaza a los usuarios LDAP)
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/common-account
+    line: "account [success=2 new_authtok_reqd=done default=ignore] pam_ldap.so minimum_uid=1000"
+    insertbefore: '^account.*pam_unix\.so'
+    firstmatch: true
+
+- name: nslcd arrancado y habilitado
+  ansible.builtin.service:
+    name: nslcd
+    state: started
+    enabled: true
+
+- name: Aplicar ya los cambios de nslcd
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprobar que el sistema ve a los usuarios del LDAP
+  ansible.builtin.command: getent passwd {{ ldap_usuarios[0].nombre }}
+  register: getent_ldap
+  retries: 5
+  delay: 3
+  until: getent_ldap.rc == 0
+  changed_when: false

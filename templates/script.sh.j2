@@ -1,0 +1,13 @@
+#!/bin/bash
+# {{ ansible_managed }}
+#SBATCH --job-name=serial_job_test    # Job name
+#SBATCH --ntasks=1                    # Run on a single CPU
+#SBATCH --mem=10mb                    # Job memory request
+#SBATCH --partition={{ (slurm_particiones | first).nombre }}
+#SBATCH --time=00:05:00               # Time limit hrs:min:sec
+#SBATCH --output=serial_test_%j.log   # Standard output and error log
+#SBATCH --cpus-per-task=1
+module load test
+pwd > salida
+hostname >> salida
+test.x >> salida

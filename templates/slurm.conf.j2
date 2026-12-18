@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+# /etc/slurm/slurm.conf - igual en todo el cluster
+ClusterName={{ slurm_cluster }}
+SlurmctldHost={{ cluster_servidor }}
+SlurmUser=slurm
+SlurmdUser=root
+SlurmctldPort=6817
+SlurmdPort=6818
+AuthType=auth/munge
+StateSaveLocation=/var/spool/slurmctld
+SlurmdSpoolDir=/var/spool/slurmd
+SlurmctldLogFile=/var/log/slurm/slurmctld.log
+SlurmdLogFile=/var/log/slurm/slurmd.log
+SlurmctldPidFile=/run/slurmctld.pid
+SlurmdPidFile=/run/slurmd.pid
+ProctrackType=proctrack/linuxproc
+TaskPlugin=task/affinity
+MpiDefault=none
+ReturnToService=2
+AccountingStorageType=accounting_storage/none
+JobCompType=jobcomp/none
+SchedulerType=sched/backfill
+SelectType=select/cons_tres
+SelectTypeParameters=CR_CPU
+
+NodeName={{ slurm_nodos }} CPUs={{ slurm_cpus }} RealMemory={{ slurm_memoria_mb }} State=UNKNOWN
+{% for p in slurm_particiones %}
+PartitionName={{ p.nombre }} Nodes={{ p.nodos }} Default={{ 'YES' if p.defecto else 'NO' }} MaxTime=INFINITE State=UP
+{% endfor %}

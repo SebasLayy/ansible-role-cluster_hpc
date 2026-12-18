@@ -1,0 +1,25 @@
+---
+galaxy_info:
+  role_name: cluster_hpc
+  namespace: sebaslayy
+  author: Sebas Outes (sebasoutes)
+  description: >-
+    Despliega un cluster HPC en Ubuntu Server: LDAP (servidor y clientes),
+    NFS + autofs para los home, Slurm (slurmctld + slurmd con munge) y
+    Environment Modules.
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+  galaxy_tags:
+    - cluster
+    - hpc
+    - ldap
+    - nfs
+    - autofs
+    - slurm
+    - modules
+
+dependencies: []
