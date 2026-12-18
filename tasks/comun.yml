@@ -8,7 +8,7 @@
   ansible.builtin.lineinfile:
     path: /etc/hosts
     regexp: '\s{{ item }}$'
-    line: "{{ hostvars[item].ansible_all_ipv4_addresses | select('match', '^172\\.16\\.') | first }} {{ item }}"
+    line: "{{ hostvars[item].ansible_facts.all_ipv4_addresses | select('match', '^172\\.16\\.') | first }} {{ item }}"
   loop: "{{ groups[cluster_grupo_servidor] + groups[cluster_grupo_nodos] }}"
 
 - name: Desactivar las actualizaciones automaticas (el cluster se gestiona con Ansible)
