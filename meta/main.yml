@@ -1,8 +1,7 @@
 ---
 galaxy_info:
   role_name: cluster_hpc
-  namespace: sebaslayy
-  author: Sebas Outes (sebasoutes)
+  author: SebasLayy
   description: >-
     Despliega un cluster HPC en Ubuntu Server: LDAP (servidor y clientes),
     NFS + autofs para los home, Slurm (slurmctld + slurmd con munge) y
