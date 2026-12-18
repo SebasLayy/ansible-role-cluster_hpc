@@ -11,14 +11,21 @@
     line: "{{ hostvars[item].ansible_all_ipv4_addresses | select('match', '^172\\.16\\.') | first }} {{ item }}"
   loop: "{{ groups[cluster_grupo_servidor] + groups[cluster_grupo_nodos] }}"
 
+- name: Desactivar las actualizaciones automaticas (el cluster se gestiona con Ansible)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: [apt-daily.timer, apt-daily-upgrade.timer]
+
 - name: Lista de paquetes al dia
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
-    lock_timeout: 900
+    lock_timeout: 1800
 
 - name: Utilidades que usa el rol (debconf-utils para el modulo debconf)
   ansible.builtin.apt:
     name: [debconf-utils, python3-apt]
     state: present
-    lock_timeout: 900
+    lock_timeout: 1800

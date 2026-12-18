@@ -17,7 +17,7 @@
   ansible.builtin.apt:
     name: [libnss-ldapd, libpam-ldapd, nslcd, ldap-utils]
     state: present
-    lock_timeout: 900
+    lock_timeout: 1800
 
 - name: /etc/ldap/ldap.conf
   ansible.builtin.copy:

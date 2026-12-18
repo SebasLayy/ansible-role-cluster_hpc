@@ -4,7 +4,7 @@
   ansible.builtin.apt:
     name: munge
     state: present
-    lock_timeout: 900
+    lock_timeout: 1800
 
 - name: Leer la clave de munge del servidor
   ansible.builtin.slurp:
@@ -37,14 +37,14 @@
   ansible.builtin.apt:
     name: [slurmctld, slurm-client]
     state: present
-    lock_timeout: 900
+    lock_timeout: 1800
   when: inventory_hostname == cluster_servidor
 
 - name: Instalar slurmd en los nodos de calculo
   ansible.builtin.apt:
     name: [slurmd, slurm-client]
     state: present
-    lock_timeout: 900
+    lock_timeout: 1800
   when: inventory_hostname in groups[cluster_grupo_nodos]
 
 - name: Directorios de Slurm

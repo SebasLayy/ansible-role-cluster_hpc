@@ -3,7 +3,7 @@
   ansible.builtin.apt:
     name: [autofs, nfs-common]
     state: present
-    lock_timeout: 900
+    lock_timeout: 1800
 
 - name: Mapas de autofs en auto.master.d
   ansible.builtin.copy:
